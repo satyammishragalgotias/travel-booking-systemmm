@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Search,
   MapPin,
@@ -10,10 +10,16 @@ import {
   Globe,
   ShieldCheck,
   Headphones,
+  Loader2,
+  Ticket
 } from "lucide-react";
 import "./App.css";
+import { api } from "./api/client";
+import type { Destination, TourPackage } from "./types";
+import { BookingModal } from "./components/BookingModal";
+import { MyBookingsModal } from "./components/MyBookingsModal";
 
-const destinations = [
+const fallbackDestinations: Destination[] = [
   {
     name: "Bali",
     country: "Indonesia",
@@ -37,29 +43,32 @@ const destinations = [
   },
 ];
 
-const packages = [
+const fallbackPackages: TourPackage[] = [
   {
+    id: 1,
     title: "Tropical Bali Escape",
     location: "Bali, Indonesia",
     days: "5 days / 4 nights",
     price: 24999,
-    image: destinations[0].image,
+    image: fallbackDestinations[0].image,
     tag: "BEST SELLER",
   },
   {
+    id: 2,
     title: "Alpine Adventure",
     location: "Swiss Alps, Switzerland",
     days: "7 days / 6 nights",
     price: 69999,
-    image: destinations[1].image,
+    image: fallbackDestinations[1].image,
     tag: "POPULAR",
   },
   {
+    id: 3,
     title: "Maldives Island Retreat",
     location: "Maldives",
     days: "4 days / 3 nights",
     price: 45999,
-    image: destinations[2].image,
+    image: fallbackDestinations[2].image,
     tag: "LUXURY",
   },
 ];
@@ -78,27 +87,68 @@ function App() {
   const [mobileMenu, setMobileMenu] = useState(false);
   const [searchMessage, setSearchMessage] = useState("");
 
-  const filteredPackages = packages.filter((item) => {
-    const query = destination.trim().toLowerCase();
-    return (
-      !query ||
-      item.title.toLowerCase().includes(query) ||
-      item.location.toLowerCase().includes(query)
-    );
-  });
+  // Backend state
+  const [destinations, setDestinations] = useState<Destination[]>(fallbackDestinations);
+  const [packagesList, setPackagesList] = useState<TourPackage[]>(fallbackPackages);
+  const [loadingPackages, setLoadingPackages] = useState(false);
+  const [apiConnected, setApiConnected] = useState<boolean | null>(null);
 
-  function handleSearch() {
-    setSearchMessage(
-      filteredPackages.length
-        ? `Found ${filteredPackages.length} package(s)${
-            travelDate ? ` for ${travelDate}` : ""
-          } for ${travelers} traveler(s).`
-        : "No matching packages found. Try Bali, Maldives, or Switzerland."
-    );
+  // Modal states
+  const [selectedPackage, setSelectedPackage] = useState<TourPackage | null>(null);
+  const [showMyBookings, setShowMyBookings] = useState(false);
 
-    document
-      .getElementById("packages")
-      ?.scrollIntoView({ behavior: "smooth" });
+  // Fetch initial data from Spring Boot REST API
+  useEffect(() => {
+    async function loadInitialData() {
+      try {
+        const [destData, pkgData] = await Promise.all([
+          api.getDestinations(),
+          api.getPackages()
+        ]);
+        if (destData && destData.length > 0) setDestinations(destData);
+        if (pkgData && pkgData.length > 0) setPackagesList(pkgData);
+        setApiConnected(true);
+      } catch (err) {
+        console.warn("Backend API not reachable yet. Using fallback datasets.", err);
+        setApiConnected(false);
+      }
+    }
+    loadInitialData();
+  }, []);
+
+  async function handleSearch() {
+    setLoadingPackages(true);
+    const query = destination.trim();
+
+    try {
+      const results = await api.getPackages(query);
+      setPackagesList(results);
+      setSearchMessage(
+        results.length
+          ? `Found ${results.length} package(s)${
+              travelDate ? ` for ${travelDate}` : ""
+            } for ${travelers} traveler(s).`
+          : "No matching packages found. Try Bali, Maldives, or Switzerland."
+      );
+      setApiConnected(true);
+    } catch {
+      // Local filter fallback
+      const filtered = fallbackPackages.filter((item) => {
+        const q = query.toLowerCase();
+        return !q || item.title.toLowerCase().includes(q) || item.location.toLowerCase().includes(q);
+      });
+      setPackagesList(filtered);
+      setSearchMessage(
+        filtered.length
+          ? `Found ${filtered.length} package(s)${
+              travelDate ? ` for ${travelDate}` : ""
+            } for ${travelers} traveler(s).`
+          : "No matching packages found. Try Bali, Maldives, or Switzerland."
+      );
+    } finally {
+      setLoadingPackages(false);
+      document.getElementById("packages")?.scrollIntoView({ behavior: "smooth" });
+    }
   }
 
   return (
@@ -125,6 +175,16 @@ function App() {
           </a>
           <a href="#packages" onClick={() => setMobileMenu(false)}>
             Tour packages
+          </a>
+          <a
+            href="javascript:void(0)"
+            onClick={() => {
+              setMobileMenu(false);
+              setShowMyBookings(true);
+            }}
+            style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}
+          >
+            <Ticket size={15} /> My Bookings
           </a>
           <a href="#why-us" onClick={() => setMobileMenu(false)}>
             About us
@@ -201,8 +261,8 @@ function App() {
                 </span>
               </label>
 
-              <button className="search-button" onClick={handleSearch}>
-                <Search size={19} /> Search
+              <button className="search-button" onClick={handleSearch} disabled={loadingPackages}>
+                {loadingPackages ? <Loader2 size={19} className="spin" /> : <Search size={19} />} Search
               </button>
             </div>
           </div>
@@ -270,6 +330,7 @@ function App() {
                 onClick={() => {
                   setDestination("");
                   setSearchMessage("");
+                  api.getPackages().then(setPackagesList).catch(() => setPackagesList(fallbackPackages));
                 }}
               >
                 Clear search
@@ -277,44 +338,47 @@ function App() {
             </div>
           )}
 
-          <div className="package-grid">
-            {filteredPackages.map((item) => (
-              <article className="package-card" key={item.title}>
-                <div className="package-image">
-                  <img src={item.image} alt={item.location} />
-                  <span className="package-tag">{item.tag}</span>
-                </div>
-                <div className="package-body">
-                  <span className="package-location">
-                    <MapPin size={15} /> {item.location}
-                  </span>
-                  <h3>{item.title}</h3>
-                  <div className="package-duration">
-                    <CalendarDays size={16} /> {item.days}
+          {loadingPackages ? (
+            <div style={{ textAlign: "center", padding: "3rem", color: "#6b7280" }}>
+              <Loader2 size={36} className="spin" style={{ margin: "0 auto 1rem" }} />
+              <p>Fetching tour packages from backend...</p>
+            </div>
+          ) : (
+            <div className="package-grid">
+              {packagesList.map((item) => (
+                <article className="package-card" key={item.id || item.title}>
+                  <div className="package-image">
+                    <img src={item.image} alt={item.location} />
+                    {item.tag && <span className="package-tag">{item.tag}</span>}
                   </div>
-                  <div className="package-footer">
-                    <span>
-                      <small>Starting from</small>
-                      <strong>{money(item.price)}</strong>
-                      <small>per person</small>
+                  <div className="package-body">
+                    <span className="package-location">
+                      <MapPin size={15} /> {item.location}
                     </span>
-                    <button
-                      className="package-button"
-                      onClick={() =>
-                        alert(
-                          `${item.title}\n${item.days}\nStarting from ${money(item.price)} per person.\n\nOnline booking will be enabled when we connect the backend.`
-                        )
-                      }
-                    >
-                      View trip <ArrowRight size={16} />
-                    </button>
+                    <h3>{item.title}</h3>
+                    <div className="package-duration">
+                      <CalendarDays size={16} /> {item.days}
+                    </div>
+                    <div className="package-footer">
+                      <span>
+                        <small>Starting from</small>
+                        <strong>{money(item.price)}</strong>
+                        <small>per person</small>
+                      </span>
+                      <button
+                        className="package-button"
+                        onClick={() => setSelectedPackage(item)}
+                      >
+                        Book trip <ArrowRight size={16} />
+                      </button>
+                    </div>
                   </div>
-                </div>
-              </article>
-            ))}
-          </div>
+                </article>
+              ))}
+            </div>
+          )}
 
-          {filteredPackages.length === 0 && (
+          {!loadingPackages && packagesList.length === 0 && (
             <div className="empty-state">
               <Compass size={36} />
               <h3>No trips found</h3>
@@ -336,7 +400,7 @@ function App() {
           <div className="benefit">
             <ShieldCheck size={29} />
             <h3>Trusted bookings</h3>
-            <p>Transparent pricing and a carefully planned booking experience.</p>
+            <p>Transparent pricing and an automated, instant reservation experience.</p>
           </div>
 
           <div className="benefit">
@@ -369,8 +433,34 @@ function App() {
           <Compass size={24} /> Wanderly<span className="brand-dot">.</span>
         </a>
         <p>Made for the love of discovery.</p>
-        <span>© {new Date().getFullYear()} Wanderly Travel. Demo project.</span>
+        <span>
+          © {new Date().getFullYear()} Wanderly Travel. Full-Stack Spring Boot + MySQL Edition.
+          {apiConnected !== null && (
+            <span style={{ marginLeft: "8px", color: apiConnected ? "#059669" : "#d97706" }}>
+              • {apiConnected ? "Backend Connected" : "Local Mode"}
+            </span>
+          )}
+        </span>
       </footer>
+
+      {/* Interactive Booking Modal */}
+      {selectedPackage && (
+        <BookingModal
+          pkg={selectedPackage}
+          initialDate={travelDate}
+          initialTravelers={travelers}
+          onClose={() => setSelectedPackage(null)}
+          onBookingSuccess={() => {
+            // refresh packages to update available slots
+            api.getPackages().then(setPackagesList).catch(() => {});
+          }}
+        />
+      )}
+
+      {/* Manage Bookings Modal */}
+      {showMyBookings && (
+        <MyBookingsModal onClose={() => setShowMyBookings(false)} />
+      )}
     </div>
   );
 }
