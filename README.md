@@ -224,3 +224,57 @@ Content-Type: application/json
 | `Access denied for user 'root'@'localhost'` | Incorrect database credentials | Set `DB_PASSWORD` in your `.env` file or export `DB_PASSWORD=your_pass` |
 | `Port 8080 already in use` | Another process is listening on 8080 | Set `SERVER_PORT=8081` in `.env` or kill the existing process |
 | `CORS Error in Browser` | Frontend running on custom port | `backend/src/main/java/com/wanderly/config/CorsConfig.java` allows `5173`, `3000`, and `8080`. Add your port if different |
+
+---
+
+## 🗄️ Entity-Relationship (ER) Diagram
+
+```mermaid
+erDiagram
+    DESTINATIONS ||--o{ TOUR_PACKAGES : "features"
+    TOUR_PACKAGES ||--o{ BOOKINGS : "reserved_in"
+    TOUR_PACKAGES ||--o{ REVIEWS : "receives"
+
+    USERS {
+        bigint id PK
+        varchar email UK
+        varchar password_hash
+        varchar full_name
+        varchar phone
+        varchar role
+    }
+    DESTINATIONS {
+        bigint id PK
+        varchar name
+        varchar country
+        decimal starting_price
+        varchar image_url
+    }
+    TOUR_PACKAGES {
+        bigint id PK
+        bigint destination_id FK
+        varchar title
+        varchar location
+        varchar days
+        decimal price
+        int available_slots
+    }
+    BOOKINGS {
+        bigint id PK
+        varchar booking_reference UK
+        bigint package_id FK
+        varchar customer_name
+        varchar customer_email
+        date travel_date
+        int travelers_count
+        decimal total_price
+        varchar status
+    }
+    REVIEWS {
+        bigint id PK
+        bigint package_id FK
+        varchar reviewer_name
+        int rating
+        text comment
+    }
+```

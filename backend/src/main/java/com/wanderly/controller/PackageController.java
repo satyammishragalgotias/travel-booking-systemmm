@@ -11,6 +11,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+/**
+ * REST controller for browsing and filtering curated tour packages.
+ */
 @RestController
 @RequestMapping("/api/packages")
 public class PackageController {
@@ -21,6 +24,7 @@ public class PackageController {
         this.packageService = packageService;
     }
 
+    /** Searches tour packages with optional destination keyword and maximum price filters. */
     @GetMapping
     public ResponseEntity<List<PackageResponse>> getPackages(
             @RequestParam(required = false) String destination,
@@ -28,6 +32,7 @@ public class PackageController {
         return ResponseEntity.ok(packageService.searchPackages(destination, maxPrice));
     }
 
+    /** Retrieves detailed information for a single tour package by ID. */
     @GetMapping("/{id}")
     public ResponseEntity<PackageResponse> getPackageById(@PathVariable Long id) {
         return ResponseEntity.ok(packageService.getPackageById(id));

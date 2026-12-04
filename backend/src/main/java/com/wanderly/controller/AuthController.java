@@ -12,6 +12,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * REST controller for customer registration and authentication.
+ */
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
@@ -22,12 +25,14 @@ public class AuthController {
         this.userService = userService;
     }
 
+    /** Registers a new customer account with BCrypt-hashed credentials. */
     @PostMapping("/register")
     public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
         AuthResponse response = userService.register(request);
         return new ResponseEntity<>(response, HttpStatus.CREATED);
     }
 
+    /** Authenticates an existing customer and returns a session response. */
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
         AuthResponse response = userService.login(request);

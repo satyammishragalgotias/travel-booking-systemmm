@@ -16,6 +16,10 @@ import java.security.SecureRandom;
 import java.util.List;
 import java.util.stream.Collectors;
 
+/**
+ * Service layer for booking lifecycle management, including transactional slot reservation,
+ * reference generation, lookup, and cancellation with slot restoration.
+ */
 @Service
 public class BookingService {
 

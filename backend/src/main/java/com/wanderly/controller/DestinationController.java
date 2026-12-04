@@ -10,6 +10,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+/**
+ * REST controller for retrieving featured travel destinations.
+ */
 @RestController
 @RequestMapping("/api/destinations")
 public class DestinationController {
@@ -20,11 +23,13 @@ public class DestinationController {
         this.destinationService = destinationService;
     }
 
+    /** Lists all featured destinations. */
     @GetMapping
     public ResponseEntity<List<DestinationResponse>> getAllDestinations() {
         return ResponseEntity.ok(destinationService.getAllDestinations());
     }
 
+    /** Retrieves a single destination by its ID. */
     @GetMapping("/{id}")
     public ResponseEntity<DestinationResponse> getDestinationById(@PathVariable Long id) {
         return ResponseEntity.ok(destinationService.getDestinationById(id));
